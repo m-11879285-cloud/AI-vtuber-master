@@ -163,14 +163,15 @@ async function initLive2D() {
         window.__pixiApp = app;
 
         model = await PIXI.live2d.Live2DModel.from('live2d/model.model3.json', { autoInteract: false });
+        console.log('Live2D loaded. size:', model.width, 'x', model.height);
         model.anchor.set(0.5, 0.55);
         app.stage.addChild(model);
 
         function fitModel() {
-            const scale = Math.min(app.screen.width / model.width, app.screen.height / model.height);
+            const scale = Math.min(app.screen.width / model.width, app.screen.height / model.height) * 1.4;
             model.scale.set(scale);
             model.x = app.screen.width / 2;
-            model.y = app.screen.height * 0.95;
+            model.y = app.screen.height * 0.98;
         }
         fitModel();
         app.renderer.on('resize', fitModel);
