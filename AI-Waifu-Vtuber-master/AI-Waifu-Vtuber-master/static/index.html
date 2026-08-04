@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arona AI - Virtual Assistant</title>
+    <link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+    <div class="app">
+        <aside class="sidebar">
+            <div class="avatar-stage">
+                <canvas id="live2d-canvas"></canvas>
+                <div id="live2d-placeholder">
+                    <div class="placeholder-ring"></div>
+                    <span>Letakkan model Live2D di folder <code>static/live2d/</code></span>
+                </div>
+            </div>
+            <div class="character-info">
+                <h1>Arona</h1>
+                <span class="status-dot"></span><span class="status-text" id="status-text">mendengarkan...</span>
+            </div>
+        </aside>
+
+        <main class="chat-panel">
+            <header class="chat-header">
+                <h2>Percakapan</h2>
+                <button id="btn-reset" title="Mulai percakapan baru">Reset</button>
+            </header>
+
+            <div id="chat-log" class="chat-log">
+                <div class="message arona">
+                    <div class="bubble">Halo! Aku Arona. Mau ngobrol apa hari ini?</div>
+                </div>
+            </div>
+
+            <form id="chat-form" class="chat-input">
+                <input id="chat-message" type="text" placeholder="Ketik pesan untuk Arona..." autocomplete="off" autofocus>
+                <button id="btn-send" type="submit">Kirim</button>
+            </form>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/pixi.js@7/dist/pixi.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pixi-live2d-display@0.4.0/dist/index.min.js"></script>
+    <script src="static/app.js"></script>
+</body>
+</html>

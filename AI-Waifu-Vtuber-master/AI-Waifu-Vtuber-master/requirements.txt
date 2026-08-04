@@ -15,3 +15,8 @@ pytchat
 requests
 torch
 unidic
+# Web UI
+flask
+miniaudio
+sounddevice
+numpy

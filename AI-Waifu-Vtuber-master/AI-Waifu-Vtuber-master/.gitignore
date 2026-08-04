@@ -9,3 +9,8 @@ output.wav
 t_*.mp3
 run_play.py
 conversation.json
+
+server_error.log
+static/audio/
+static/live2d/
+.venv/
