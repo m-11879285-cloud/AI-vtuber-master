@@ -1,12 +1,11 @@
 import os
-import torch
 import requests
 import urllib.parse
 from config import *
-from utils.katakana import *
 
 # https://github.com/snakers4/silero-models#text-to-speech
 def silero_tts(tts, language, model, speaker):
+    import torch
     device = torch.device('cpu')
     torch.set_num_threads(4)
     local_file = 'model.pt'
@@ -50,6 +49,7 @@ def fish_tts(tts):
 
 def voicevox_tts(tts):
     # You need to run VoicevoxEngine.exe first before running this script
+    from utils.katakana import katakana_converter
     
     voicevox_url = 'http://localhost:50021'
     # Convert the text to katakana. Example: ORANGE -> オレンジ, so the voice will sound more natural

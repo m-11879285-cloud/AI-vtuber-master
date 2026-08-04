@@ -44,8 +44,9 @@ except ImportError:
 # to help the CLI write unicode characters to the terminal
 sys.stdout = open(sys.stdout.fileno(), mode='w', encoding='utf8', buffering=1)
 
-# use your own API Key, you can get it from https://openai.com/. I place my API Key in a separate file called config.py
+# use your own API Key, you can get it from https://openrouter.ai/ (free models) or https://openai.com/
 openai.api_key = api_key
+openai.api_base = llm_api_base
 
 conversation = []
 # Create a dictionary to hold the message data
@@ -109,6 +110,22 @@ def transcribe_audio(file):
     conversation.append({'role': 'user', 'content': result})
     openai_answer()
 
+# function to chat by typing text
+def text_chat():
+    global chat_now
+    print("Type your message (type 'exit' to stop): ")
+    while True:
+        text_input = input("You: ")
+        if text_input.lower() in ["exit", "quit"]:
+            print("Stopped.")
+            break
+        if not text_input.strip():
+            continue
+        chat_now = text_input
+        result = owner_name + " said " + chat_now
+        conversation.append({'role': 'user', 'content': result})
+        openai_answer()
+
 # function to get an answer from OpenAI
 def openai_answer():
     global total_characters, conversation
@@ -131,7 +148,7 @@ def openai_answer():
     prompt = getPrompt()
 
     response = openai.ChatCompletion.create(
-        model="gpt-3.5-turbo",
+        model=llm_model,
         messages=prompt,
         max_tokens=128,
         temperature=1,
@@ -139,6 +156,7 @@ def openai_answer():
     )
     message = response['choices'][0]['message']['content']
     conversation.append({'role': 'assistant', 'content': message})
+    print("Arona: " + message)
 
     translate_text(message)
 
@@ -263,24 +281,27 @@ def preparation():
 
 if __name__ == "__main__":
     try:
-        # You can change the mode to 1 if you want to record audio from your microphone
-        # or change the mode to 2 if you want to capture livechat from youtube
-        mode = input("Mode (1-Mic, 2-Youtube Live, 3-Twitch Live): ")
+        # Mode 1: type text, Mode 2: record audio from your microphone
+        # Mode 3: capture livechat from youtube, Mode 4: capture livechat from twitch
+        mode = input("Mode (1-Text, 2-Mic, 3-Youtube Live, 4-Twitch Live): ")
 
         if mode == "1":
+            text_chat()
+
+        elif mode == "2":
             print("Press and Hold Right Shift to record audio")
             while True:
                 if keyboard.is_pressed('RIGHT_SHIFT'):
                     record_audio()
             
-        elif mode == "2":
+        elif mode == "3":
             live_id = input("Livestream ID: ")
             # Threading is used to capture livechat and answer the chat at the same time
             t = threading.Thread(target=preparation)
             t.start()
             yt_livechat(live_id)
 
-        elif mode == "3":
+        elif mode == "4":
             # Threading is used to capture livechat and answer the chat at the same time
             print("To use this mode, make sure to change utils/twitch_config.py to your own config")
             t = threading.Thread(target=preparation)
