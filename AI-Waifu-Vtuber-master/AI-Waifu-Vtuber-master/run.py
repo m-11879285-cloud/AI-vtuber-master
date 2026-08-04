@@ -23,7 +23,19 @@ try:
     import winsound
 
     def play_audio(filename):
-        winsound.PlaySound(filename, winsound.SND_FILENAME)
+        if filename.lower().endswith('.wav'):
+            winsound.PlaySound(filename, winsound.SND_FILENAME)
+        else:
+            import miniaudio
+            import sounddevice as sd
+            import numpy as np
+            decoded = miniaudio.decode_file(
+                filename,
+                output_format=miniaudio.SampleFormat.SIGNED16,
+            )
+            samples = np.frombuffer(decoded.samples, dtype=np.int16).reshape(-1, decoded.nchannels)
+            sd.play(samples, decoded.sample_rate)
+            sd.wait()
 except ImportError:
     def play_audio(filename):
         wf = wave.open(filename, 'rb')
@@ -221,8 +233,22 @@ def twitch_livechat():
             print("Error receiving chat: {0}".format(e))
 
 # translating is optional
+def clean_text(text):
+    import re
+    from emoji import demojize
+    # Remove markdown symbols, keep letters/numbers and basic punctuation
+    text = demojize(text)
+    text = re.sub(r'[#*`_~\[\]()><|]', '', text)
+    text = re.sub(r':[a-z_+-]+:', '', text)
+    # Collapse whitespace and trim
+    text = re.sub(r'\s+', ' ', text).strip()
+    return text
+
+# translating is optional
 def translate_text(text):
     global is_Speaking
+    # clean the answer before translating/speaking
+    text = clean_text(text)
     # subtitle will act as subtitle for the viewer
     # subtitle = translate_google(text, "ID")
 

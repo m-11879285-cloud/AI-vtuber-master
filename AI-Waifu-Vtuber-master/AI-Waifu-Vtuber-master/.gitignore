@@ -5,3 +5,7 @@ model.pt
 test.*
 input.wav
 output.wav
+
+t_*.mp3
+run_play.py
+conversation.json
