@@ -238,7 +238,7 @@ def translate_text(text):
 
     # is_Speaking is used to prevent the assistant speaking more than one audio at a time
     is_Speaking = True
-    play_audio("test.wav")
+    play_audio("test.mp3")
     is_Speaking = False
 
     # Clear the text files after the assistant has finished speaking

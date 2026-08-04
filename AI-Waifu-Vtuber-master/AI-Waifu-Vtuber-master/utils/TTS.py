@@ -37,11 +37,15 @@ def fish_tts(tts):
         json={
             'text': tts,
             'reference_id': fish_reference_id,
-            'format': 'wav',
-            'sample_rate': 44100,
+            'format': 'mp3',
+            'mp3_bitrate': 192,
+            'temperature': 0.5,
+            'top_p': 0.5,
+            'repetition_penalty': 1.5,
+            'condition_on_previous_chunks': False,
         },
     )
-    with open("test.wav", "wb") as outfile:
+    with open("test.mp3", "wb") as outfile:
         outfile.write(result.content)
 
 def voicevox_tts(tts):
