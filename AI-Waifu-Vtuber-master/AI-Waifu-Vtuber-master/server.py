@@ -39,7 +39,7 @@ def get_prompt():
     prompt = [{'role': 'user', 'content': open('characterConfig/Arona/identity.txt', encoding='utf-8').read()}]
     prompt.append({'role': 'system', 'content': 'Below is conversation history.\n'})
     prompt.extend(conversation[:-1])
-    prompt.append({'role': 'system', 'content': 'Here is the latest conversation.\n*Make sure your response is within 20 characters!\n'})
+    prompt.append({'role': 'system', 'content': 'Here is the latest conversation.\n*Make sure your response is within 100 characters, casual and in-character!\n'})
     prompt.append(conversation[-1])
     return prompt
 
@@ -73,15 +73,20 @@ def chat():
             response = openai.ChatCompletion.create(
                 model=llm_model,
                 messages=get_prompt(),
-                max_tokens=128,
-                temperature=1,
+                max_tokens=256,
+                temperature=0.8,
                 top_p=0.9,
             )
         except Exception as e:
             conversation.pop()
             return jsonify({'error': str(e)}), 500
 
-        reply = response['choices'][0]['message']['content']
+        try:
+            reply = response['choices'][0]['message']['content']
+        except (KeyError, IndexError, TypeError):
+            conversation.pop()
+            return jsonify({'error': 'Model tidak menjawab (coba lagi). Terima: %s' % str(response)[:200]}), 502
+
         conversation.append({'role': 'assistant', 'content': reply})
 
         while sum(len(d['content']) for d in conversation) > 4000:

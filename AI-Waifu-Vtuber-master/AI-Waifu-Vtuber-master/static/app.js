@@ -16,6 +16,10 @@ function setStatus(text, speaking = false) {
     statusDot.classList.toggle('speaking', speaking);
 }
 
+function scrollToBottom() {
+    chatLog.scrollTo({ top: chatLog.scrollHeight, behavior: 'smooth' });
+}
+
 function addMessage(text, who) {
     const div = document.createElement('div');
     div.className = `message ${who}`;
@@ -24,7 +28,7 @@ function addMessage(text, who) {
     bubble.textContent = text;
     div.appendChild(bubble);
     chatLog.appendChild(div);
-    chatLog.scrollTop = chatLog.scrollHeight;
+    scrollToBottom();
     return bubble;
 }
 
@@ -36,55 +40,67 @@ function addTyping() {
     bubble.textContent = 'Arona sedang berpikir...';
     div.appendChild(bubble);
     chatLog.appendChild(div);
-    chatLog.scrollTop = chatLog.scrollHeight;
+    scrollToBottom();
     return div;
 }
 
 function playAudio(url) {
-    return new Promise((resolve) => {
-        const audio = new Audio(url);
-        const ctx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-        audioCtx = ctx;
+    return new Promise(async (resolve) => {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const ctx = audioCtx;
 
-        const src = ctx.createMediaElementSource(audio);
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 256;
-        src.connect(analyser);
-        analyser.connect(ctx.destination);
+        try {
+            const res = await fetch(url);
+            const buf = await res.arrayBuffer();
+            const audioBuffer = await ctx.decodeAudioData(buf);
 
-        const data = new Uint8Array(analyser.frequencyBinCount);
-        let lastMouth = 0;
+            const source = ctx.createBufferSource();
+            source.buffer = audioBuffer;
 
-        const tick = () => {
-            analyser.getByteFrequencyData(data);
-            let sum = 0;
-            for (let i = 0; i < data.length; i++) sum += data[i];
-            const vol = sum / data.length / 255;
-            const target = vol > 0.08 ? Math.min(1, vol * 3) : 0;
-            lastMouth = lastMouth * 0.6 + target * 0.4;
-            if (model && model.internalModel) {
-                model.internalModel.coreModel.setParameterValueById('ParamMouthOpenY', lastMouth * 1.2);
-            }
-            if (!audio.paused && !audio.ended) requestAnimationFrame(tick);
-        };
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 256;
+            source.connect(analyser);
+            analyser.connect(ctx.destination);
 
-        audio.onplay = () => {
+            const data = new Uint8Array(analyser.frequencyBinCount);
+            let lastMouth = 0;
+
+            const tick = () => {
+                analyser.getByteFrequencyData(data);
+                let sum = 0;
+                for (let i = 0; i < data.length; i++) sum += data[i];
+                const vol = sum / data.length / 255;
+                const target = vol > 0.08 ? Math.min(1, vol * 3) : 0;
+                lastMouth = lastMouth * 0.6 + target * 0.4;
+                if (model && model.internalModel) {
+                    model.internalModel.coreModel.setParameterValueById('ParamMouthOpenY', lastMouth * 1.2);
+                }
+                requestAnimationFrame(tick);
+            };
+
+            await ctx.resume();
             setStatus('sedang bicara...', true);
-            ctx.resume();
+            source.start(0);
             requestAnimationFrame(tick);
-        };
-        audio.onended = () => {
+
+            source.onended = () => {
+                setStatus('mendengarkan...', false);
+                if (model && model.internalModel) {
+                    model.internalModel.coreModel.setParameterValueById('ParamMouthOpenY', 0);
+                }
+                resolve();
+            };
+        } catch (e) {
+            console.error(e);
             setStatus('mendengarkan...', false);
-            if (model && model.internalModel) {
-                model.internalModel.coreModel.setParameterValueById('ParamMouthOpenY', 0);
-            }
             resolve();
-        };
-        audio.onerror = () => { setStatus('mendengarkan...', false); resolve(); };
-        audio.play().catch(() => {
-            setStatus('mendengarkan...', false);
-            resolve();
-        });
+        } finally {
+            setTimeout(() => {
+                if (model && model.internalModel) {
+                    model.internalModel.coreModel.setParameterValueById('ParamMouthOpenY', 0);
+                }
+            }, 400);
+        }
     });
 }
 
@@ -146,22 +162,21 @@ async function initLive2D() {
         });
         window.__pixiApp = app;
 
-        await PIXI.live2d.Live2DModel.from('live2d/model.model3.json', { autoInteract: false });
         model = await PIXI.live2d.Live2DModel.from('live2d/model.model3.json', { autoInteract: false });
         model.anchor.set(0.5, 0.55);
         app.stage.addChild(model);
 
-        const scale = Math.min(app.screen.width / model.width, app.screen.height / model.height);
-        model.scale.set(scale);
-        model.x = app.screen.width / 2;
-        model.y = app.screen.height * 0.95;
+        function fitModel() {
+            const scale = Math.min(app.screen.width / model.width, app.screen.height / model.height);
+            model.scale.set(scale);
+            model.x = app.screen.width / 2;
+            model.y = app.screen.height * 0.95;
+        }
+        fitModel();
+        app.renderer.on('resize', fitModel);
 
         model.on('hit', (hitAreas) => {
             if (hitAreas.includes('Body')) model.motion('tap_body');
-        });
-
-        app.ticker.add(() => {
-            if (model && model.internalModel) model.update(app.ticker.deltaMS);
         });
     } catch (e) {
         console.log('Live2D not loaded:', e.message);
