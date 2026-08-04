@@ -2,6 +2,7 @@ import os
 import torch
 import requests
 import urllib.parse
+from config import *
 from utils.katakana import *
 
 # https://github.com/snakers4/silero-models#text-to-speech
@@ -24,6 +25,25 @@ def silero_tts(tts, language, model, speaker):
                                 speaker=speaker,
                                 sample_rate=sample_rate)
     
+# https://fish.audio -- speak with a trained (cloned) voice from your account
+def fish_tts(tts):
+    result = requests.post(
+        'https://api.fish.audio/v1/tts',
+        headers={
+            'Authorization': f'Bearer {fish_api_key}',
+            'Content-Type': 'application/json',
+            'model': 's2.1-pro-free',
+        },
+        json={
+            'text': tts,
+            'reference_id': fish_reference_id,
+            'format': 'wav',
+            'sample_rate': 44100,
+        },
+    )
+    with open("test.wav", "wb") as outfile:
+        outfile.write(result.content)
+
 def voicevox_tts(tts):
     # You need to run VoicevoxEngine.exe first before running this script
     

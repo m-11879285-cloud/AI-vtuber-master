@@ -226,7 +226,10 @@ def translate_text(text):
     # voicevox_tts(tts)
 
     # Silero TTS, Silero TTS can generate English, Russian, French, Hindi, Spanish, German, etc. Uncomment the line below. Make sure the input is in that language
-    silero_tts(tts_en, "en", "v3_en", "en_21")
+    # silero_tts(tts_en, "en", "v3_en", "en_21")
+
+    # Fish Audio TTS -- speaks with your cloned voice (Hitori Gotoh)
+    fish_tts(tts)
 
     # Generate Subtitle
     generate_subtitle(chat_now, text)
