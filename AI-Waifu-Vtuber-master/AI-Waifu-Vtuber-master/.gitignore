@@ -14,3 +14,11 @@ server_error.log
 static/audio/
 static/live2d/
 .venv/
+
+# Android
+android/.gradle/
+android/.idea/
+android/local.properties
+android/**/build/
+android/app/build/
+

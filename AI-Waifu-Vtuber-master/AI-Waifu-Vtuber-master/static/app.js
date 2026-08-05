@@ -1,5 +1,10 @@
 let model = null;
 let audioCtx = null;
+let currentMode = 'text';
+let livePollTimer = null;
+let cameraStream = null;
+
+const IS_ANDROID = typeof window.AndroidBridge !== 'undefined';
 
 const canvas = document.getElementById('live2d-canvas');
 const placeholder = document.getElementById('live2d-placeholder');
@@ -10,6 +15,22 @@ const btnSend = document.getElementById('btn-send');
 const btnReset = document.getElementById('btn-reset');
 const statusText = document.getElementById('status-text');
 const statusDot = document.querySelector('.status-dot');
+
+const modeTabs = document.querySelectorAll('.mode-tab');
+const micPanel = document.getElementById('mic-panel');
+const cameraPanel = document.getElementById('camera-panel');
+const livePanel = document.getElementById('live-panel');
+const btnMic = document.getElementById('btn-mic');
+const micHint = document.getElementById('mic-hint');
+const cameraPreview = document.getElementById('camera-preview');
+const cameraOverlay = document.getElementById('camera-overlay');
+const cameraMessage = document.getElementById('camera-message');
+const btnCapture = document.getElementById('btn-capture');
+const livePlatform = document.getElementById('live-platform');
+const liveId = document.getElementById('live-id');
+const btnLiveStart = document.getElementById('btn-live-start');
+const btnLiveStop = document.getElementById('btn-live-stop');
+const liveHint = document.getElementById('live-hint');
 
 function setStatus(text, speaking = false) {
     statusText.textContent = text;
@@ -104,12 +125,9 @@ function playAudio(url) {
     });
 }
 
-async function sendMessage() {
-    const text = chatMessage.value.trim();
-    if (!text) return;
-
-    chatMessage.value = '';
-    addMessage(text, 'user');
+async function sendChat(text, userLabel) {
+    const label = userLabel || 'user';
+    if (label !== 'system') addMessage(text, 'user');
     const typing = addTyping();
     btnSend.disabled = true;
 
@@ -137,9 +155,39 @@ async function sendMessage() {
     }
 }
 
+async function sendVision(imageB64, text) {
+    const typing = addTyping();
+    btnCapture.disabled = true;
+
+    try {
+        const res = await fetch('/api/vision', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image: imageB64, message: text || '' }),
+        });
+        const data = await res.json();
+        typing.remove();
+
+        if (!res.ok) {
+            addMessage('Error: ' + (data.error || 'gagal'), 'arona');
+            return;
+        }
+        addMessage(data.text, 'arona');
+        await playAudio(data.audio);
+    } catch (e) {
+        typing.remove();
+        addMessage('Error: ' + e.message, 'arona');
+    } finally {
+        btnCapture.disabled = false;
+    }
+}
+
 chatForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    sendMessage();
+    if (currentMode === 'text' && chatMessage.value.trim()) {
+        sendChat(chatMessage.value.trim());
+        chatMessage.value = '';
+    }
 });
 
 btnReset.addEventListener('click', async () => {
@@ -147,6 +195,255 @@ btnReset.addEventListener('click', async () => {
     chatLog.innerHTML = '';
     addMessage('Halo! Aku Arona. Mau ngobrol apa hari ini?', 'arona');
 });
+
+// ---------------------------------------------------------------------------
+// Mode switching
+// ---------------------------------------------------------------------------
+
+modeTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+        setMode(tab.dataset.mode);
+    });
+});
+
+function setMode(mode) {
+    currentMode = mode;
+    modeTabs.forEach((t) => t.classList.toggle('active', t.dataset.mode === mode));
+    chatForm.classList.toggle('hidden', mode !== 'text');
+    micPanel.classList.toggle('hidden', mode !== 'mic');
+    cameraPanel.classList.toggle('hidden', mode !== 'camera');
+    livePanel.classList.toggle('hidden', mode !== 'live');
+
+    if (mode === 'text') {
+        chatMessage.focus();
+    } else if (mode === 'mic') {
+        setupMic();
+    } else if (mode === 'camera') {
+        setupCamera();
+    } else if (mode === 'live') {
+        liveId.focus();
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Mic mode
+// ---------------------------------------------------------------------------
+
+let recorder = null;
+let isRecording = false;
+
+function setupMic() {
+    if (IS_ANDROID) {
+        micHint.textContent = 'Tekan tombol, ucapkan sesuatu, lalu tekan lagi untuk kirim';
+    } else if (window.SpeechRecognition || window.webkitSpeechRecognition) {
+        micHint.textContent = 'Tekan dan tahan untuk bicara, lepas untuk mengirim';
+    } else {
+        micHint.textContent = 'Browser tidak mendukung pengenalan suara. Gunakan mode Teks atau app Android.';
+        btnMic.disabled = true;
+    }
+}
+
+btnMic.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (IS_ANDROID) {
+        if (!isRecording) {
+            isRecording = true;
+            btnMic.classList.add('recording');
+            btnMic.textContent = 'Sedang mendengar...';
+            window.AndroidBridge.startMic();
+        }
+    } else if (window.SpeechRecognition || window.webkitSpeechRecognition) {
+        startSpeechRecognition();
+    }
+});
+
+btnMic.addEventListener('pointerup', (e) => {
+    e.preventDefault();
+    if (IS_ANDROID) {
+        if (isRecording) {
+            stopAndroidMic();
+        }
+    } else if (recorder && recorder.state !== 'idle') {
+        stopSpeechRecognition();
+    }
+});
+
+btnMic.addEventListener('pointerleave', (e) => {
+    e.preventDefault();
+    if (!IS_ANDROID && recorder && recorder.state !== 'idle') {
+        stopSpeechRecognition();
+    }
+});
+
+function startSpeechRecognition() {
+    if (!recorder) {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        recorder = new SR();
+        recorder.lang = 'id-ID';
+        recorder.continuous = true;
+        recorder.interimResults = false;
+        recorder.onresult = (event) => {
+            let final = '';
+            for (let i = 0; i < event.results.length; i++) {
+                if (event.results[i].isFinal) final += event.results[i][0].transcript;
+            }
+            if (final.trim()) {
+                addMessage(final.trim(), 'user');
+                sendChat(final.trim());
+            }
+        };
+        recorder.onerror = () => stopSpeechRecognition();
+    }
+    btnMic.classList.add('recording');
+    btnMic.textContent = 'Sedang mendengar...';
+    setStatus('sedang mendengarkan suaramu...');
+    try { recorder.start(); } catch (e) { /* already started */ }
+}
+
+function stopSpeechRecognition() {
+    if (!recorder || recorder.state === 'idle') return;
+    try { recorder.stop(); } catch (e) { /* ignore */ }
+    btnMic.classList.remove('recording');
+    btnMic.textContent = 'Tahan untuk bicara';
+    setStatus('mendengarkan...', false);
+}
+
+function stopAndroidMic() {
+    isRecording = false;
+    btnMic.classList.remove('recording');
+    btnMic.textContent = 'Tahan untuk bicara';
+    window.AndroidBridge.stopMic();
+}
+
+function onAndroidMicResult(text) {
+    if (text && text.trim()) {
+        addMessage(text.trim(), 'user');
+        sendChat(text.trim());
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Camera mode
+// ---------------------------------------------------------------------------
+
+async function setupCamera() {
+    if (IS_ANDROID) {
+        cameraOverlay.textContent = 'Tekan "Arona, lihat aku!" untuk memotret';
+        return;
+    }
+    try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        cameraPreview.srcObject = cameraStream;
+        cameraOverlay.style.display = 'none';
+        btnCapture.disabled = false;
+    } catch (e) {
+        cameraOverlay.textContent = 'Kamera tidak tersedia: ' + e.message;
+        btnCapture.disabled = true;
+    }
+}
+
+btnCapture.addEventListener('click', () => {
+    const text = cameraMessage.value.trim();
+    if (IS_ANDROID) {
+        window.AndroidBridge.takePhoto(text);
+        return;
+    }
+    if (!cameraStream) return;
+    const track = cameraStream.getVideoTracks()[0];
+    const settings = track.getSettings();
+    const video = document.createElement('video');
+    video.srcObject = cameraStream;
+    video.autoplay = true;
+    video.playsInline = true;
+    video.muted = true;
+
+    setTimeout(() => {
+        const w = settings.width || video.videoWidth;
+        const h = settings.height || video.videoHeight;
+        const off = document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+        off.getContext('2d').drawImage(video, 0, 0, w, h);
+        const b64 = off.toDataURL('image/jpeg', 0.6).split(',')[1];
+        sendVision(b64, text);
+        cameraMessage.value = '';
+    }, 250);
+});
+
+function onAndroidPhoto(base64, text) {
+    sendVision(base64, text || '');
+    cameraMessage.value = '';
+}
+
+// ---------------------------------------------------------------------------
+// Live mode
+// ---------------------------------------------------------------------------
+
+btnLiveStart.addEventListener('click', async () => {
+    const platform = livePlatform.value;
+    const id = liveId.value.trim();
+    if (!id) {
+        liveHint.textContent = 'Masukkan video ID YouTube atau nama channel Twitch dulu!';
+        return;
+    }
+    btnLiveStart.disabled = true;
+    btnLiveStop.disabled = false;
+    liveHint.textContent = 'Menghubungkan...';
+
+    try {
+        const res = await fetch('/api/live/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ platform, id }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'gagal');
+        liveHint.textContent = 'Live dimulai! Arona membaca chat ' + platform.toUpperCase();
+        livePollTimer = setInterval(pollLive, 1500);
+    } catch (e) {
+        btnLiveStart.disabled = false;
+        btnLiveStop.disabled = true;
+        liveHint.textContent = 'Gagal: ' + e.message;
+    }
+});
+
+btnLiveStop.addEventListener('click', async () => {
+    clearInterval(livePollTimer);
+    livePollTimer = null;
+    btnLiveStart.disabled = false;
+    btnLiveStop.disabled = true;
+    liveHint.textContent = 'Live dihentikan';
+    await fetch('/api/live/stop', { method: 'POST' });
+});
+
+async function pollLive() {
+    try {
+        const res = await fetch('/api/live/poll');
+        const data = await res.json();
+        if (!data.running) {
+            clearInterval(livePollTimer);
+            livePollTimer = null;
+            btnLiveStart.disabled = false;
+            btnLiveStop.disabled = true;
+            liveHint.textContent = 'Live berakhir';
+            return;
+        }
+        for (const msg of data.messages) {
+            if (msg.type === 'chat') {
+                addMessage(msg.author + ': ' + msg.text, 'user');
+            } else if (msg.type === 'reply') {
+                addMessage(msg.text, 'arona');
+                if (msg.audio) playAudio(msg.audio);
+            }
+        }
+    } catch (e) {
+        console.error('live poll error:', e);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Live2D
+// ---------------------------------------------------------------------------
 
 async function initLive2D() {
     try {

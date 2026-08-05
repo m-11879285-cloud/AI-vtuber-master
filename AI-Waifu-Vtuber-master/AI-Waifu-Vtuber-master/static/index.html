@@ -24,7 +24,12 @@
 
         <main class="chat-panel">
             <header class="chat-header">
-                <h2>Percakapan</h2>
+                <nav class="mode-tabs" id="mode-tabs">
+                    <button class="mode-tab active" data-mode="text">Teks</button>
+                    <button class="mode-tab" data-mode="mic">Mic</button>
+                    <button class="mode-tab" data-mode="camera">Kamera</button>
+                    <button class="mode-tab" data-mode="live">Live</button>
+                </nav>
                 <button id="btn-reset" title="Mulai percakapan baru">Reset</button>
             </header>
 
@@ -38,6 +43,35 @@
                 <input id="chat-message" type="text" placeholder="Ketik pesan untuk Arona..." autocomplete="off" autofocus>
                 <button id="btn-send" type="submit">Kirim</button>
             </form>
+
+            <div id="mic-panel" class="mode-panel hidden">
+                <button id="btn-mic" type="button">Tahan untuk bicara</button>
+                <span class="mode-hint" id="mic-hint">Tekan dan tahan untuk merekam suara</span>
+            </div>
+
+            <div id="camera-panel" class="mode-panel hidden">
+                <div class="camera-box">
+                    <video id="camera-preview" autoplay playsinline muted></video>
+                    <div class="camera-overlay" id="camera-overlay">Kamera mati</div>
+                </div>
+                <div class="camera-controls">
+                    <input id="camera-message" type="text" placeholder="Katakan sesuatu (opsional)..." autocomplete="off">
+                    <button id="btn-capture" type="button">Arona, lihat aku!</button>
+                </div>
+            </div>
+
+            <div id="live-panel" class="mode-panel hidden">
+                <div class="live-controls">
+                    <select id="live-platform">
+                        <option value="youtube">YouTube</option>
+                        <option value="twitch">Twitch</option>
+                    </select>
+                    <input id="live-id" type="text" placeholder="Video ID YouTube / nama channel Twitch">
+                    <button id="btn-live-start" type="button">Mulai Live</button>
+                    <button id="btn-live-stop" type="button" class="danger" disabled>Stop</button>
+                </div>
+                <span class="mode-hint" id="live-hint">Arona akan membaca dan membalas chat live</span>
+            </div>
         </main>
     </div>
 

@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Arona" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">#0f1222</item>
+        <item name="colorAccent">#ff6ec7</item>
+    </style>
+</resources>
